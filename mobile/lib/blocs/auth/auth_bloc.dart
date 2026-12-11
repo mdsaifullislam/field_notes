@@ -97,8 +97,8 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     // 1. Check existing local offline credentials
     final localCred = storageService.findLocalUserCredential(event.username);
     if (localCred != null) {
-      final storedPass = localCred['password'] as String? ?? '';
-      if (storedPass.isEmpty || storedPass == event.password) {
+      if (storageService.verifyLocalUserPassword(
+          event.username, event.password)) {
         final user = UserModel(
           id: localCred['id'],
           username: localCred['username'] ?? event.username,
