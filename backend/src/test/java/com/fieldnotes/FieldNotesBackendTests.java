@@ -41,7 +41,7 @@ public class FieldNotesBackendTests {
         RegisterRequest reg1 = new RegisterRequest();
         reg1.setUsername(u1);
         reg1.setEmail(u1 + "@example.com");
-        reg1.setPassword("password123");
+        reg1.setPassword("Password123!");
         reg1.setFullName("Field Worker One");
 
         MvcResult res1 = mockMvc.perform(post("/api/auth/register")
@@ -57,7 +57,7 @@ public class FieldNotesBackendTests {
         RegisterRequest reg2 = new RegisterRequest();
         reg2.setUsername(u2);
         reg2.setEmail(u2 + "@example.com");
-        reg2.setPassword("password123");
+        reg2.setPassword("Password123!");
         reg2.setFullName("Field Worker Two");
 
         MvcResult res2 = mockMvc.perform(post("/api/auth/register")
