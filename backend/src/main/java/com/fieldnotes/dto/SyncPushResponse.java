@@ -10,6 +10,7 @@ public class SyncPushResponse {
     private List<String> syncedCustomerIds = new ArrayList<>();
     private List<String> syncedSiteIds = new ArrayList<>();
     private List<String> syncedNoteIds = new ArrayList<>();
+    private List<SyncRejection> rejected = new ArrayList<>();
 
     public SyncPushResponse() {}
 
@@ -32,6 +33,9 @@ public class SyncPushResponse {
 
     public List<String> getSyncedSiteIds() { return syncedSiteIds; }
     public void setSyncedSiteIds(List<String> syncedSiteIds) { this.syncedSiteIds = syncedSiteIds; }
+
+    public List<SyncRejection> getRejected() { return rejected; }
+    public void setRejected(List<SyncRejection> rejected) { this.rejected = rejected; }
 
     public List<String> getSyncedNoteIds() { return syncedNoteIds; }
     public void setSyncedNoteIds(List<String> syncedNoteIds) { this.syncedNoteIds = syncedNoteIds; }

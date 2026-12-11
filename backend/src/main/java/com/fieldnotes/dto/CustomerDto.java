@@ -1,14 +1,18 @@
 package com.fieldnotes.dto;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import java.time.Instant;
 
 public class CustomerDto {
+    @Size(max = 36, message = "Customer id must be at most 36 characters")
     private String id;
 
     @NotBlank(message = "Customer name is required")
+    @Size(max = 200, message = "Customer name must be at most 200 characters")
     private String name;
 
+    @Size(max = 1000, message = "Contact information must be at most 1000 characters")
     private String contactInformation;
     private int siteCount;
     private int noteCount;

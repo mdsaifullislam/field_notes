@@ -40,19 +40,20 @@ public class CustomerService {
     @Transactional
     public CustomerDto createCustomer(CustomerDto dto, User user) {
         String id = (dto.getId() != null && !dto.getId().isBlank()) ? dto.getId() : UUID.randomUUID().toString();
+        if (customerRepository.existsById(id)) {
+            throw new IllegalArgumentException("Customer id is already in use: " + id);
+        }
         Customer customer = new Customer(
                 id,
                 user,
                 dto.getName(),
                 dto.getContactInformation()
         );
-        if (dto.getCreatedAt() != null) {
-            customer.setCreatedAt(dto.getCreatedAt());
-        }
-        if (dto.getUpdatedAt() != null) {
-            customer.setUpdatedAt(dto.getUpdatedAt());
-        }
-        customer.setDeleted(dto.isDeleted());
+        // createdAt/updatedAt/deleted are server-owned; client values are ignored.
+        Instant now = Instant.now();
+        customer.setCreatedAt(now);
+        customer.setUpdatedAt(now);
+        customer.setDeleted(false);
 
         Customer saved = customerRepository.save(customer);
         return toDto(saved);
@@ -65,8 +66,8 @@ public class CustomerService {
 
         customer.setName(dto.getName());
         customer.setContactInformation(dto.getContactInformation());
-        customer.setDeleted(dto.isDeleted());
-        customer.setUpdatedAt(dto.getUpdatedAt() != null ? dto.getUpdatedAt() : Instant.now());
+        // deleted changes only via the delete endpoint; updatedAt is server-set.
+        customer.setUpdatedAt(Instant.now());
 
         Customer updated = customerRepository.save(customer);
         return toDto(updated);

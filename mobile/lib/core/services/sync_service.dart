@@ -107,6 +107,7 @@ class SyncService {
     }
 
     int totalPushed = 0;
+    int rejectedCount = 0;
     int totalPulled = 0;
 
     try {
@@ -153,33 +154,36 @@ class SyncService {
         );
         if (response != null && response is Map<String, dynamic>) {
           final pushResult = SyncPushResult.fromJson(response);
-          if (pushResult.success) {
-            // Mark pushed customers as synced
-            for (var id in pushResult.syncedCustomerIds) {
-              final c = storageService.getCustomerById(id);
-              if (c != null) {
-                await storageService.saveCustomer(c.copyWith(isSynced: true));
-              }
+          // The synced-id lists are authoritative even on a partial push
+          // (success == false with entries in pushResult.rejected): mark
+          // exactly those records synced; rejected ones stay unsynced and
+          // are retried on the next sync.
+          rejectedCount = pushResult.rejected.length;
+          // Mark pushed customers as synced
+          for (var id in pushResult.syncedCustomerIds) {
+            final c = storageService.getCustomerById(id);
+            if (c != null) {
+              await storageService.saveCustomer(c.copyWith(isSynced: true));
             }
-            // Mark pushed sites as synced
-            for (var id in pushResult.syncedSiteIds) {
-              final s = storageService.getSiteById(id);
-              if (s != null) {
-                await storageService.saveSite(s.copyWith(isSynced: true));
-              }
-            }
-            // Mark pushed notes as synced
-            for (var id in pushResult.syncedNoteIds) {
-              final n = storageService.getNoteById(id);
-              if (n != null) {
-                await storageService.saveNote(n.copyWith(isSynced: true));
-              }
-            }
-            totalPushed =
-                pushResult.syncedCustomerIds.length +
-                pushResult.syncedSiteIds.length +
-                pushResult.syncedNoteIds.length;
           }
+          // Mark pushed sites as synced
+          for (var id in pushResult.syncedSiteIds) {
+            final s = storageService.getSiteById(id);
+            if (s != null) {
+              await storageService.saveSite(s.copyWith(isSynced: true));
+            }
+          }
+          // Mark pushed notes as synced
+          for (var id in pushResult.syncedNoteIds) {
+            final n = storageService.getNoteById(id);
+            if (n != null) {
+              await storageService.saveNote(n.copyWith(isSynced: true));
+            }
+          }
+          totalPushed =
+              pushResult.syncedCustomerIds.length +
+              pushResult.syncedSiteIds.length +
+              pushResult.syncedNoteIds.length;
         }
       }
 
@@ -254,7 +258,10 @@ class SyncService {
         success: true,
         pushedCount: totalPushed,
         pulledCount: totalPulled,
-        message: 'Synchronization completed successfully.',
+        message: rejectedCount == 0
+            ? 'Synchronization completed successfully.'
+            : 'Synchronization completed, but $rejectedCount record(s) were '
+                'rejected by the server and kept unsynced.',
       );
     } catch (e) {
       return SyncOutcome(success: false, message: 'Sync failed: $e');

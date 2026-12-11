@@ -40,12 +40,17 @@ class SyncPushResult {
   final List<String> syncedSiteIds;
   final List<String> syncedNoteIds;
 
+  /// Records the server did not apply, each with entityType/id/reason.
+  /// These stay marked unsynced locally so they are retried next sync.
+  final List<Map<String, dynamic>> rejected;
+
   SyncPushResult({
     required this.serverTime,
     required this.success,
     required this.syncedCustomerIds,
     required this.syncedSiteIds,
     required this.syncedNoteIds,
+    this.rejected = const [],
   });
 
   factory SyncPushResult.fromJson(Map<String, dynamic> json) {
@@ -62,6 +67,9 @@ class SyncPushResult {
           .toList(),
       syncedNoteIds: (json['syncedNoteIds'] as List<dynamic>? ?? [])
           .map((e) => e.toString())
+          .toList(),
+      rejected: (json['rejected'] as List<dynamic>? ?? [])
+          .whereType<Map<String, dynamic>>()
           .toList(),
     );
   }

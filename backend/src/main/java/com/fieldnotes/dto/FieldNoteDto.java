@@ -1,27 +1,49 @@
 package com.fieldnotes.dto;
 
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import java.time.Instant;
 
 public class FieldNoteDto {
+    @Size(max = 36, message = "Note id must be at most 36 characters")
     private String id;
 
     @NotBlank(message = "Site ID is required")
+    @Size(max = 36, message = "Site ID must be at most 36 characters")
     private String siteId;
 
+    @Size(max = 200)
     private String siteName;
+    @Size(max = 36)
     private String customerId;
+    @Size(max = 200)
     private String customerName;
 
     @NotBlank(message = "Title is required")
+    @Size(max = 250, message = "Title must be at most 250 characters")
     private String title;
 
+    @Size(max = 10000, message = "Description must be at most 10000 characters")
     private String description;
+    @DecimalMin(value = "-90.0", message = "Latitude must be between -90 and 90")
+    @DecimalMax(value = "90.0", message = "Latitude must be between -90 and 90")
     private Double latitude;
+    @DecimalMin(value = "-180.0", message = "Longitude must be between -180 and 180")
+    @DecimalMax(value = "180.0", message = "Longitude must be between -180 and 180")
     private Double longitude;
+    @Size(max = 300, message = "Location name must be at most 300 characters")
     private String locationName;
     private Instant dateTime;
+    @Pattern(regexp = "(Draft|In Progress|Completed|Pending)?",
+            message = "Status must be one of: Draft, In Progress, Completed, Pending")
     private String status;
+    // Only server-issued upload paths are accepted; arbitrary client URLs are not trusted.
+    @Size(max = 500, message = "Photo URL must be at most 500 characters")
+    @Pattern(regexp = "^(/uploads/[A-Za-z0-9][A-Za-z0-9._-]*)?$",
+            message = "Photo URL must be a server upload path (/uploads/...")
     private String photoUrl;
     private boolean deleted;
     private Instant createdAt;
