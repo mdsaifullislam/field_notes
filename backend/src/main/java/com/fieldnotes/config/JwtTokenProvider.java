@@ -17,8 +17,13 @@ public class JwtTokenProvider {
     private final long expirationMs;
 
     public JwtTokenProvider(
-            @Value("${app.jwt.secret:9a3f8c2e6d1b4a705e83c2a1b9d4e7f60123456789abcdef0123456789abcdef}") String secret,
+            @Value("${app.jwt.secret:}") String secret,
             @Value("${app.jwt.expiration-ms:86400000}") long expirationMs) {
+        if (secret == null || secret.isBlank() || secret.length() < 32) {
+            throw new IllegalStateException(
+                    "JWT_SECRET environment variable must be set to a random value of at least 32 characters. "
+                    + "Refusing to start with a missing or weak JWT signing secret.");
+        }
         this.key = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
         this.expirationMs = expirationMs;
     }

@@ -210,7 +210,7 @@ class _NoteListScreenState extends State<NoteListScreen> {
                     itemCount: notes.length,
                     itemBuilder: (context, index) {
                       final note = notes[index];
-                      return _buildNoteCard(context, note, dateFormat, baseUrl);
+                      return _buildNoteCard(context, note, dateFormat, baseUrl, storage.getToken());
                     },
                   );
                 }
@@ -241,6 +241,7 @@ class _NoteListScreenState extends State<NoteListScreen> {
     FieldNoteModel note,
     DateFormat dateFormat,
     String baseUrl,
+    String? token,
   ) {
     // Check if thumbnail photo available
     Widget? thumbnail;
@@ -255,13 +256,21 @@ class _NoteListScreenState extends State<NoteListScreen> {
         ),
       );
     } else if (note.photoUrl != null && note.photoUrl!.isNotEmpty) {
-      final fullUrl = note.photoUrl!.startsWith('http')
-          ? note.photoUrl!
-          : '$baseUrl${note.photoUrl}';
+      // Photos are served by the authenticated /api/files endpoint;
+      // rewrite legacy public /uploads/ paths and send the bearer token.
+      final photoPath = note.photoUrl!.startsWith('/uploads/')
+          ? '/api/files/${note.photoUrl!.substring('/uploads/'.length)}'
+          : note.photoUrl!;
+      final fullUrl = photoPath.startsWith('http')
+          ? photoPath
+          : '$baseUrl$photoPath';
       thumbnail = ClipRRect(
         borderRadius: BorderRadius.circular(8),
         child: Image.network(
           fullUrl,
+          headers: token != null && token.isNotEmpty
+              ? {'Authorization': 'Bearer $token'}
+              : null,
           width: 60,
           height: 60,
           fit: BoxFit.cover,
