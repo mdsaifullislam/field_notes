@@ -33,7 +33,7 @@ A complete, production-ready, offline-first solution designed for field workers 
 Field inspections frequently take place in remote or shielded environments with intermittent or zero cellular connectivity (substations, basements, remote solar arrays, construction sites). 
 
 This system resolves this challenge with an **Offline-First** architecture:
-- **Local Autonomy**: All create, read, update, and delete (CRUD) operations execute against local encrypted **Hive** storage instantly without blocking the UI.
+- **Local Autonomy**: All create, read, update, and delete (CRUD) operations execute against local **Hive** storage instantly without blocking the UI.
 - **Relational Integrity**: Client-generated **UUID v4** identifiers allow field workers to create Customers, Sites under those Customers, and Field Notes under those Sites completely offline while preserving foreign key relationships.
 - **Bidirectional Delta Synchronization**: When connectivity is available, an intelligent background sync engine pushes dirty local changes, uploads inspection photos, and pulls server-side updates.
 - **Strict Data Isolation**: Users authenticate via JWT (JSON Web Tokens); each field worker has isolated access strictly to their own customers, sites, and notes.
@@ -138,7 +138,7 @@ field_notes/
 ### 1. Online Authentication
 1. Field worker registers a new account or logs in with existing credentials (`POST /api/auth/register` or `POST /api/auth/login`).
 2. Backend validates credentials, generates a cryptographically signed HMAC-SHA512 JWT token, and returns the user profile.
-3. The token and user profile are securely cached locally in Hive for offline session persistence.
+3. The auth token is kept in platform secure storage (Keychain/Keystore via `flutter_secure_storage`) and the user profile in Hive for offline session persistence. Passwords are never stored on the device; offline login checks a salted PBKDF2 verifier.
 
 ### 2. Offline Data Management
 1. Once logged in, the worker can disconnect from the internet and continue working uninterrupted.

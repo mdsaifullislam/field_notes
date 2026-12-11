@@ -44,7 +44,7 @@ class SyncService {
   }
 
   Future<SyncOutcome> _synchronize() async {
-    var token = storageService.getToken();
+    final token = storageService.getToken();
     if (token == null || token.isEmpty) {
       return SyncOutcome(
         success: false,
@@ -53,57 +53,16 @@ class SyncService {
     }
 
     if (token == 'local-offline-token') {
-      final user = storageService.getUser();
-      final localCred = user != null
-          ? storageService.findLocalUserCredential(user.username)
-          : null;
-      final password =
-          localCred?['password'] as String? ?? 'OfflinePassword123!';
-
-      if (user != null) {
-        try {
-          final regResponse = await apiClient.post(
-            ApiConstants.endpointRegister,
-            body: {
-              'username': user.username,
-              'email': user.email,
-              'password': password.isNotEmpty
-                  ? password
-                  : 'OfflinePassword123!',
-              if (user.fullName != null) 'fullName': user.fullName,
-            },
-            timeout: const Duration(seconds: 4),
-          );
-          if (regResponse is Map<String, dynamic> &&
-              regResponse.containsKey('token')) {
-            token = regResponse['token'] as String;
-            await storageService.saveToken(token);
-          }
-        } catch (_) {
-          try {
-            final loginResponse = await apiClient.post(
-              ApiConstants.endpointLogin,
-              body: {
-                'username': user.username,
-                'password': password.isNotEmpty
-                    ? password
-                    : 'OfflinePassword123!',
-              },
-              timeout: const Duration(seconds: 4),
-            );
-            if (loginResponse is Map<String, dynamic> &&
-                loginResponse.containsKey('token')) {
-              token = loginResponse['token'] as String;
-              await storageService.saveToken(token);
-            }
-          } catch (_) {
-            return SyncOutcome(
-              success: false,
-              message: 'Running in Standalone Mode. All records are stored locally on your device. Configure your computer Wi-Fi IP in Settings to sync.',
-            );
-          }
-        }
-      }
+      // The app no longer stores the user's password on the device, so it
+      // cannot silently register/log in to the backend on their behalf
+      // (the previous flow replayed a stored plaintext password, with a
+      // hardcoded fallback). The user must log in once while online;
+      // after that the real token is kept in secure storage for sync.
+      return SyncOutcome(
+        success: false,
+        message:
+            'Running in Standalone Mode. All records are stored locally on your device. Log in while online once to enable synchronization.',
+      );
     }
 
     int totalPushed = 0;

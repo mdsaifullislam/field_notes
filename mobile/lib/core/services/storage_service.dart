@@ -1,3 +1,8 @@
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:crypto/crypto.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import '../constants/api_constants.dart';
 import '../../models/customer_model.dart';
@@ -16,12 +21,56 @@ class StorageService {
   late Box _notesBox;
   late Box _settingsBox;
 
+  /// Platform keystore/keychain-backed storage for the auth token.
+  /// Hive boxes are NOT encrypted, so secrets must not live in them.
+  final FlutterSecureStorage _secureStorage = const FlutterSecureStorage();
+  String? _cachedToken;
+
   Future<void> init() async {
     await Hive.initFlutter();
     _customersBox = await Hive.openBox(boxCustomers);
     _sitesBox = await Hive.openBox(boxSites);
     _notesBox = await Hive.openBox(boxNotes);
     _settingsBox = await Hive.openBox(boxSettings);
+    await _migrateSecretsOutOfHive();
+  }
+
+  /// One-time migration for installs from before this change:
+  /// - moves the auth token from the (unencrypted) settings box into
+  ///   secure storage, then deletes the Hive copy;
+  /// - converts any plaintext local-user passwords into salted PBKDF2
+  ///   verifiers and removes the plaintext.
+  Future<void> _migrateSecretsOutOfHive() async {
+    _cachedToken = await _secureStorage.read(key: ApiConstants.keyToken);
+    final legacyToken = _settingsBox.get(ApiConstants.keyToken) as String?;
+    if (legacyToken != null) {
+      if (_cachedToken == null || _cachedToken!.isEmpty) {
+        _cachedToken = legacyToken;
+        await _secureStorage.write(
+            key: ApiConstants.keyToken, value: legacyToken);
+      }
+      await _settingsBox.delete(ApiConstants.keyToken);
+    }
+
+    final map = _getLocalUsersMap();
+    var changed = false;
+    // Username and email keys may hold separate copies of the same record
+    // after a Hive round-trip, so convert every entry independently.
+    for (final entry in map.entries.toList()) {
+      final record = entry.value;
+      if (record is Map && record['password'] is String) {
+        final mutable = Map<String, dynamic>.from(record);
+        final plaintext = mutable.remove('password') as String;
+        if (plaintext.isNotEmpty) {
+          mutable.addAll(_passwordVerifier(plaintext));
+        }
+        map[entry.key] = mutable;
+        changed = true;
+      }
+    }
+    if (changed) {
+      await _settingsBox.put(keyLocalUsers, map);
+    }
   }
 
   // --- Auth & Settings Storage ---
@@ -35,14 +84,17 @@ class StorageService {
   }
 
   String? getToken() {
-    return _settingsBox.get(ApiConstants.keyToken) as String?;
+    return _cachedToken;
   }
 
   Future<void> saveToken(String token) async {
-    await _settingsBox.put(ApiConstants.keyToken, token);
+    _cachedToken = token;
+    await _secureStorage.write(key: ApiConstants.keyToken, value: token);
   }
 
   Future<void> removeToken() async {
+    _cachedToken = null;
+    await _secureStorage.delete(key: ApiConstants.keyToken);
     await _settingsBox.delete(ApiConstants.keyToken);
   }
 
@@ -80,12 +132,13 @@ class StorageService {
     required String id,
   }) async {
     final map = _getLocalUsersMap();
+    // Only a salted PBKDF2 verifier is stored — never the password itself.
     final userRecord = {
       'id': id,
       'username': username,
       'email': email,
       'fullName': fullName ?? username,
-      'password': password,
+      ..._passwordVerifier(password),
     };
     map[username.toLowerCase().trim()] = userRecord;
     map[email.toLowerCase().trim()] = userRecord;
@@ -99,6 +152,54 @@ class StorageService {
       return Map<String, dynamic>.from(val);
     }
     return null;
+  }
+
+  static const int _pbkdf2Iterations = 60000;
+
+  /// Builds a salted PBKDF2-HMAC-SHA256 verifier for offline login checks.
+  Map<String, dynamic> _passwordVerifier(String password) {
+    final random = Random.secure();
+    final salt = List<int>.generate(16, (_) => random.nextInt(256));
+    return {
+      'passwordAlgo': 'pbkdf2-sha256',
+      'passwordSalt': base64Encode(salt),
+      'passwordHash': base64Encode(_pbkdf2(password, salt, _pbkdf2Iterations)),
+      'passwordIterations': _pbkdf2Iterations,
+    };
+  }
+
+  List<int> _pbkdf2(String password, List<int> salt, int iterations) {
+    final hmac = Hmac(sha256, utf8.encode(password));
+    var block = hmac.convert([...salt, 0, 0, 0, 1]).bytes;
+    final result = List<int>.from(block);
+    for (var i = 1; i < iterations; i++) {
+      block = hmac.convert(block).bytes;
+      for (var j = 0; j < result.length; j++) {
+        result[j] ^= block[j];
+      }
+    }
+    return result;
+  }
+
+  /// Checks [password] against the stored verifier for a local user.
+  /// Returns false when no verifier exists (e.g. legacy record scrubbed
+  /// without a password) so offline login cannot be bypassed.
+  bool verifyLocalUserPassword(String usernameOrEmail, String password) {
+    final record = findLocalUserCredential(usernameOrEmail);
+    if (record == null) return false;
+    final saltB64 = record['passwordSalt'] as String?;
+    final hashB64 = record['passwordHash'] as String?;
+    if (saltB64 == null || hashB64 == null) return false;
+    final iterations =
+        (record['passwordIterations'] as num?)?.toInt() ?? _pbkdf2Iterations;
+    final candidate = _pbkdf2(password, base64Decode(saltB64), iterations);
+    final expected = base64Decode(hashB64);
+    if (candidate.length != expected.length) return false;
+    var diff = 0;
+    for (var i = 0; i < candidate.length; i++) {
+      diff |= candidate[i] ^ expected[i];
+    }
+    return diff == 0;
   }
 
   String getDefaultNoteStatus() {
@@ -330,6 +431,7 @@ class StorageService {
     await _notesBox.clear();
     await _settingsBox.delete(ApiConstants.keyLastSyncTime);
     await _settingsBox.delete(ApiConstants.keyUser);
-    await _settingsBox.delete(ApiConstants.keyToken);
+    await _settingsBox.delete(keyLocalUsers);
+    await removeToken();
   }
 }
