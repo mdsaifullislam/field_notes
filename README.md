@@ -255,7 +255,7 @@ The Field Notes list view supports instantaneous multi-criteria searching and fi
 
 ## 📡 API Specification
 
-All endpoints (except `/api/auth/**` and public `/uploads/**`) require the HTTP header:
+All endpoints (except `/api/auth/**`) require the HTTP header: uploaded photos are served only via the authenticated, ownership-checked `GET /api/files/{fileName}` endpoint.
 `Authorization: Bearer <JWT_TOKEN>`
 
 ### Authentication Endpoints
@@ -439,7 +439,7 @@ The backend supports full configuration via environment variables:
 | `DB_NAME` | `field_notes` | MySQL database schema name |
 | `DB_USER` | `root` | Database username |
 | `DB_PASSWORD` | *(empty)* | Database password |
-| `JWT_SECRET` | `9a3f8c2e6d1b4a705e83c2a1b9d4e7f60123...` | HMAC-SHA secret for signing JWTs |
+| `JWT_SECRET` | *(required, no default)* | HMAC secret for signing JWTs — set a random value of at least 32 characters; the backend refuses to start without it |
 | `UPLOAD_DIR` | `uploads` | Directory for storing uploaded photos |
 | `PORT` | `8080` | Spring Boot HTTP server port |
 

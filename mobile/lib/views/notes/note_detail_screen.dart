@@ -55,11 +55,20 @@ class NoteDetailScreen extends StatelessWidget {
         fit: BoxFit.cover,
       );
     } else if (note.photoUrl != null && note.photoUrl!.isNotEmpty) {
-      final fullUrl = note.photoUrl!.startsWith('http')
-          ? note.photoUrl!
-          : '$baseUrl${note.photoUrl}';
+      // Photos are served by the authenticated /api/files endpoint;
+      // rewrite legacy public /uploads/ paths and send the bearer token.
+      final photoPath = note.photoUrl!.startsWith('/uploads/')
+          ? '/api/files/${note.photoUrl!.substring('/uploads/'.length)}'
+          : note.photoUrl!;
+      final fullUrl = photoPath.startsWith('http')
+          ? photoPath
+          : '$baseUrl$photoPath';
+      final token = storage.getToken();
       photoWidget = Image.network(
         fullUrl,
+        headers: token != null && token.isNotEmpty
+            ? {'Authorization': 'Bearer $token'}
+            : null,
         height: 240,
         width: double.infinity,
         fit: BoxFit.cover,

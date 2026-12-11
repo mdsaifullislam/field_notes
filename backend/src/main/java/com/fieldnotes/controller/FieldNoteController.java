@@ -81,8 +81,10 @@ public class FieldNoteController {
 
     @PostMapping("/upload-photo")
     public ResponseEntity<Map<String, String>> uploadPhoto(
-            @RequestParam("file") MultipartFile file) {
-        String photoUrl = fileStorageService.storeFile(file);
+            @RequestParam("file") MultipartFile file,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        User user = authService.getCurrentUser(userDetails.getUsername());
+        String photoUrl = fileStorageService.storeFile(file, user.getId());
         return ResponseEntity.ok(Collections.singletonMap("photoUrl", photoUrl));
     }
 }

@@ -59,5 +59,11 @@ public interface FieldNoteRepository extends JpaRepository<FieldNote, String> {
            "JOIN s.customer c " +
            "WHERE c.user.id = :userId")
     List<FieldNote> findAllByUserId(@Param("userId") Long userId);
+
+    @Query("SELECT COUNT(n) > 0 FROM FieldNote n " +
+           "JOIN n.site s " +
+           "JOIN s.customer c " +
+           "WHERE n.photoUrl = :photoUrl AND c.user.id = :userId")
+    boolean existsByPhotoUrlAndUserId(@Param("photoUrl") String photoUrl, @Param("userId") Long userId);
 }
 
