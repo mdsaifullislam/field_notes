@@ -55,6 +55,9 @@ public class FieldNoteService {
                 .orElseThrow(() -> new IllegalArgumentException("Site not found or access denied: " + dto.getSiteId()));
 
         String id = (dto.getId() != null && !dto.getId().isBlank()) ? dto.getId() : UUID.randomUUID().toString();
+        if (fieldNoteRepository.existsById(id)) {
+            throw new IllegalArgumentException("Field note id is already in use: " + id);
+        }
         FieldNote note = new FieldNote(
                 id,
                 site,
@@ -64,16 +67,14 @@ public class FieldNoteService {
                 dto.getLongitude(),
                 dto.getLocationName(),
                 dto.getDateTime() != null ? dto.getDateTime() : Instant.now(),
-                dto.getStatus() != null ? dto.getStatus() : "Draft",
-                dto.getPhotoUrl()
+                (dto.getStatus() != null && !dto.getStatus().isBlank()) ? dto.getStatus() : "Draft",
+                (dto.getPhotoUrl() != null && !dto.getPhotoUrl().isBlank()) ? dto.getPhotoUrl() : null
         );
-        if (dto.getCreatedAt() != null) {
-            note.setCreatedAt(dto.getCreatedAt());
-        }
-        if (dto.getUpdatedAt() != null) {
-            note.setUpdatedAt(dto.getUpdatedAt());
-        }
-        note.setDeleted(dto.isDeleted());
+        // createdAt/updatedAt/deleted are server-owned; client values are ignored.
+        Instant now = Instant.now();
+        note.setCreatedAt(now);
+        note.setUpdatedAt(now);
+        note.setDeleted(false);
 
         FieldNote saved = fieldNoteRepository.save(note);
         return toDto(saved);
@@ -98,14 +99,14 @@ public class FieldNoteService {
         if (dto.getDateTime() != null) {
             note.setDateTime(dto.getDateTime());
         }
-        if (dto.getStatus() != null) {
+        if (dto.getStatus() != null && !dto.getStatus().isBlank()) {
             note.setStatus(dto.getStatus());
         }
-        if (dto.getPhotoUrl() != null) {
+        if (dto.getPhotoUrl() != null && !dto.getPhotoUrl().isBlank()) {
             note.setPhotoUrl(dto.getPhotoUrl());
         }
-        note.setDeleted(dto.isDeleted());
-        note.setUpdatedAt(dto.getUpdatedAt() != null ? dto.getUpdatedAt() : Instant.now());
+        // deleted changes only via the delete endpoint; updatedAt is server-set.
+        note.setUpdatedAt(Instant.now());
 
         FieldNote updated = fieldNoteRepository.save(note);
         return toDto(updated);

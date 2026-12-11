@@ -6,6 +6,7 @@ import com.fieldnotes.dto.SyncPushResponse;
 import com.fieldnotes.model.User;
 import com.fieldnotes.service.AuthService;
 import com.fieldnotes.service.SyncService;
+import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -43,7 +44,7 @@ public class SyncController {
 
     @PostMapping("/push")
     public ResponseEntity<SyncPushResponse> push(
-            @RequestBody SyncPushRequest request,
+            @Valid @RequestBody SyncPushRequest request,
             @AuthenticationPrincipal UserDetails userDetails) {
         User user = authService.getCurrentUser(userDetails.getUsername());
         return ResponseEntity.ok(syncService.pushSync(user, request));

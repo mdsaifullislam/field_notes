@@ -58,19 +58,20 @@ public class SiteService {
                 .orElseThrow(() -> new IllegalArgumentException("Customer not found or access denied: " + dto.getCustomerId()));
 
         String id = (dto.getId() != null && !dto.getId().isBlank()) ? dto.getId() : UUID.randomUUID().toString();
+        if (siteRepository.existsById(id)) {
+            throw new IllegalArgumentException("Site id is already in use: " + id);
+        }
         Site site = new Site(
                 id,
                 customer,
                 dto.getName(),
                 dto.getAddress()
         );
-        if (dto.getCreatedAt() != null) {
-            site.setCreatedAt(dto.getCreatedAt());
-        }
-        if (dto.getUpdatedAt() != null) {
-            site.setUpdatedAt(dto.getUpdatedAt());
-        }
-        site.setDeleted(dto.isDeleted());
+        // createdAt/updatedAt/deleted are server-owned; client values are ignored.
+        Instant now = Instant.now();
+        site.setCreatedAt(now);
+        site.setUpdatedAt(now);
+        site.setDeleted(false);
 
         Site saved = siteRepository.save(site);
         return toDto(saved);
@@ -89,8 +90,8 @@ public class SiteService {
 
         site.setName(dto.getName());
         site.setAddress(dto.getAddress());
-        site.setDeleted(dto.isDeleted());
-        site.setUpdatedAt(dto.getUpdatedAt() != null ? dto.getUpdatedAt() : Instant.now());
+        // deleted changes only via the delete endpoint; updatedAt is server-set.
+        site.setUpdatedAt(Instant.now());
 
         Site updated = siteRepository.save(site);
         return toDto(updated);
